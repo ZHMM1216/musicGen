@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroBeats | 脑波音乐实验室</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00f2fe;
+            --secondary: #4facfe;
+            --accent: #ff0080;
+            --purple: #7b2cbf;
+            --deep-purple: #240046;
+            --bg-dark: #0f0c29;
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff;
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .mono { font-family: 'JetBrains Mono', 'Courier New', monospace; }
+
+        #neuralNetwork {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; opacity: 0.6;
+        }
+
+        .main-card {
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 3rem;
+            width: 480px;
+            max-width: 90vw;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            text-align: center;
+            position: relative;
+            transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        /* 扩展后的样式 */
+        .main-card.expanded {
+            width: 900px;
+            max-width: 95vw;
+            padding: 2.5rem;
+        }
+
+        h1 {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+            font-size: 2.5rem;
+        }
+
+        .subtitle {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+            letter-spacing: 2px;
+        }
+
+        /* 扩展模式下隐藏初始元素 (包括新增的设置行) */
+        .main-card.expanded .upload-zone,
+        .main-card.expanded .btn-generate,
+        .main-card.expanded .subtitle,
+        .main-card.expanded .setting-row { 
+            display: none;
+        }
+
+        /* 上传区域 */
+        .upload-zone {
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 16px;
+            padding: 2rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(0, 242, 254, 0.05);
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.2);
+        }
+
+        /* 图标样式 */
+        .icon-wrapper {
+            margin-bottom: 15px;
+            display: inline-block;
+            position: relative;
+        }
+
+        .tech-brain-icon {
+            width: 64px; height: 64px;
+            color: var(--primary);
+            filter: drop-shadow(0 0 8px rgba(0, 242, 254, 0.6));
+            opacity: 0.9;
+            transition: all 0.4s ease;
+            animation: brain-pulse 3s infinite ease-in-out;
+        }
+
+        .upload-zone:hover .tech-brain-icon {
+            color: #fff;
+            transform: scale(1.1) rotate(-5deg);
+            filter: drop-shadow(0 0 15px var(--primary)) drop-shadow(0 0 30px var(--secondary));
+        }
+
+        @keyframes brain-pulse {
+            0%, 100% { transform: translateY(0); filter: drop-shadow(0 0 5px rgba(0, 242, 254, 0.4)); }
+            50% { transform: translateY(-5px); filter: drop-shadow(0 0 12px rgba(0, 242, 254, 0.8)); }
+        }
+
+        .file-info { font-size: 0.85rem; color: #aaa; }
+
+        /* --- 新增：滑块样式 --- */
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.05);
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .setting-label { font-size: 0.9rem; color: #ddd; }
+        .slider {
+            -webkit-appearance: none; width: 60%; height: 6px;
+            background: rgba(255,255,255,0.2); border-radius: 5px; outline: none;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 18px; height: 18px;
+            border-radius: 50%; background: var(--primary);
+            cursor: pointer; box-shadow: 0 0 10px var(--primary);
+        }
+
+        /* 按钮 */
+        .btn-generate {
+            background: linear-gradient(90deg, var(--secondary), var(--primary));
+            border: none; width: 100%; padding: 16px;
+            border-radius: 12px; color: #0f0c29;
+            font-weight: 700; font-size: 1rem;
+            margin-top: 1.5rem; cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 5px 15px rgba(0, 242, 254, 0.3);
+            letter-spacing: 1px;
+        }
+        .btn-generate:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 242, 254, 0.5); }
+        .btn-generate:disabled { background: #444; color: #888; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* 加载动画 */
+        .loading-container { display: none; margin-top: 20px; }
+        .scanner-box {
+            width: 100%; height: 120px; position: relative;
+            background: rgba(0, 0, 0, 0.3); border-radius: 12px;
+            overflow: hidden; border: 1px solid rgba(0, 242, 254, 0.3);
+        }
+        .scan-line {
+            position: absolute; width: 100%; height: 3px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            box-shadow: 0 0 20px var(--primary);
+            animation: scan 2s ease-in-out infinite;
+        }
+        @keyframes scan {
+            0%, 100% { top: 0; opacity: 0; }
+            10%, 90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .scan-grid {
+            position: absolute; width: 100%; height: 100%;
+            background-image: repeating-linear-gradient(0deg, transparent, transparent 10px, rgba(0, 242, 254, 0.05) 10px, rgba(0, 242, 254, 0.05) 11px);
+            opacity: 0.5;
+        }
+        .status-text {
+            font-size: 0.85rem; color: var(--primary);
+            margin-top: 15px; animation: pulse-text 1.5s infinite;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        @keyframes pulse-text { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* 结果展示区 */
+        .result-panel { display: none; margin-top: 1rem; } 
+
+        .result-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;
+            opacity: 0; animation: fadeInUp 0.8s ease forwards 0.3s;
+        }
+        @keyframes fadeInUp { to { opacity: 1; transform: translateY(0); } }
+
+        .panel-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px; padding: 1.5rem;
+            display: flex; flex-direction: column; justify-content: center;
+            position: relative; overflow: hidden;
+        }
+        .panel-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent); opacity: 0.5;
+        }
+        .panel-header {
+            font-size: 0.7rem; color: rgba(255,255,255,0.4);
+            letter-spacing: 2px; margin-bottom: 1.5rem; text-transform: uppercase;
+            border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px; text-align: left;
+        }
+
+        /* 仪表盘 */
+        .gauge-container { margin-bottom: 2rem; }
+        .gauge-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .gauge-label span { font-size: 0.75rem; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 1px; }
+        .gauge-label strong { font-size: 1.8rem; color: var(--primary); text-shadow: 0 0 10px rgba(0, 242, 254, 0.5); }
+        .gauge-bar {
+            width: 100%; height: 30px; background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px; overflow: hidden; position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .gauge-fill {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, #ff0080 0%, #ff6b35 25%, #ffd93d 50%, #6bcf7f 75%, #00f2fe 100%);
+            border-radius: 15px; transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative; box-shadow: 0 0 20px rgba(0, 242, 254, 0.6);
+        }
+        .gauge-fill::after {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+        @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+        .gauge-markers { display: flex; justify-content: space-between; margin-top: 5px; font-size: 0.7rem; color: rgba(255, 255, 255, 0.4); font-family: 'JetBrains Mono', monospace; }
+
+        /* 状态显示 */
+        .state-display {
+            background: rgba(0, 0, 0, 0.3); padding: 15px; border-radius: 12px;
+            margin-bottom: 1.5rem; border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .state-display span { display: block; font-size: 0.75rem; color: rgba(255,255,255,0.5); text-transform: uppercase; margin-bottom: 5px; letter-spacing: 1px; }
+        .state-display strong { font-size: 1.3rem; font-family: 'JetBrains Mono', monospace; text-shadow: 0 0 10px currentColor; }
+
+        /* 可视化与音频 */
+        .viz-wrapper { margin-bottom: 15px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(0, 242, 254, 0.1); }
+        #visualizer { width: 100%; height: 80px; background: rgba(0, 0, 0, 0.3); display: block;}
+        audio { width: 100%; height: 40px; filter: invert(1) hue-rotate(180deg); opacity: 0.9; border-radius: 8px; }
+        
+        .action-row { display: flex; gap: 10px; margin-top: 15px; }
+        .download-link {
+            flex: 2; text-align: center; color: rgba(255,255,255,0.6); text-decoration: none;
+            font-size: 0.85rem; transition: all 0.3s; padding: 8px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px;
+        }
+        .download-link:hover { color: var(--primary); border-color: var(--primary); box-shadow: 0 0 15px rgba(0, 242, 254, 0.3); }
+        .btn-reset {
+            flex: 1; background: transparent; border: 1px solid rgba(255,255,255,0.2);
+            color: rgba(255,255,255,0.7); border-radius: 8px; cursor: pointer; transition: all 0.3s;
+        }
+        .btn-reset:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+        input[type="file"] { display: none; }
+
+        /* 移动端适配 */
+        @media (max-width: 768px) {
+            .main-card.expanded { width: 95vw; }
+            .result-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="neuralNetwork"></canvas>
+
+    <div class="main-card">
+        <h1>NeuroBeats</h1>
+        <div class="subtitle">AI-POWERED EEG MUSIC SYNTHESIS</div>
+
+        <div class="upload-zone" id="dropZone">
+            <div class="icon-wrapper">
+                <svg class="tech-brain-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M9.5 3C9.5 3 9.5 5 11 5C12.5 5 12.5 3 12.5 3M9.5 3C7.5 3 5 4.5 5 8C5 10 6 11 6 13C6 15 5 16 5 18C5 20.5 7.5 22 9.5 22M12.5 3C14.5 3 17 4.5 17 8C17 10 16 11 16 13C16 15 17 16 17 18C17 20.5 14.5 22 12.5 22M9.5 22C10.5 22 11.5 21 12.5 22" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M12.5 8C12.5 8 13.5 8.5 14 7M9.5 8C9.5 8 8.5 8.5 8 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M11 12H11.01M13 15H13.01M9 15H9.01M13 19H13.01M9 19H9.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="11" cy="12" r="3" stroke="currentColor" stroke-width="1" stroke-opacity="0.5" stroke-dasharray="2 2"/>
+                </svg>
+            </div>
+            <div id="fileLabel">点击或拖拽 CSV 文件至此</div>
+            <div class="file-info">支持格式: .csv (16通道 EEG)</div>
+            <input type="file" id="fileInput" accept=".csv">
+        </div>
+
+        <div class="setting-row">
+            <label class="setting-label">生成时长 (Duration): <span id="durVal" style="color:var(--primary)">10</span>s</label>
+            <input type="range" id="durationInput" min="5" max="30" step="5" value="10" class="slider">
+        </div>
+
+        <button class="btn-generate" id="generateBtn" onclick="processFile()">GENERATE MUSIC</button>
+
+        <div class="loading-container" id="loadingBox">
+            <div class="scanner-box">
+                <div class="scan-grid"></div>
+                <div class="scan-line"></div>
+            </div>
+            <div class="status-text" id="statusText">正在初始化神经网络...</div>
+        </div>
+
+        <div class="result-panel" id="resultBox">
+            <div class="result-grid">
+                <div class="panel-card left-panel">
+                    <div class="panel-header">NEURAL ANALYSIS</div>
+                    <div class="gauge-container">
+                        <div class="gauge-label">
+                            <span>Relaxation Index</span>
+                            <strong id="rIndexVal" class="mono">0.000</strong>
+                        </div>
+                        <div class="gauge-bar">
+                            <div class="gauge-fill" id="gaugeFill"></div>
+                        </div>
+                        <div class="gauge-markers">
+                            <span>0.0</span><span>0.5</span><span>1.0</span>
+                        </div>
+                    </div>
+                    <div class="state-display">
+                        <span>Detected Brain State</span>
+                        <strong id="stateVal" style="color: var(--accent)">Unknown</strong>
+                    </div>
+                </div>
+                
+                <div class="panel-card right-panel">
+                    <div class="panel-header">AUDIO SYNTHESIS</div>
+                    <div class="viz-wrapper">
+                        <canvas id="visualizer"></canvas>
+                    </div>
+                    <audio id="audioPlayer" controls crossorigin="anonymous"></audio>
+                    <div class="action-row">
+                        <a id="downloadLink" href="#" class="download-link" download>⬇ WAV</a>
+                        <button onclick="resetApp()" class="btn-reset">↺ New File</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // ==================== 粒子背景 ====================
+    const neuralCanvas = document.getElementById('neuralNetwork');
+    const neuralCtx = neuralCanvas.getContext('2d');
+    neuralCanvas.width = window.innerWidth;
+    neuralCanvas.height = window.innerHeight;
+    const particles = [];
+    class Particle {
+        constructor() {
+            this.x = Math.random() * neuralCanvas.width;
+            this.y = Math.random() * neuralCanvas.height;
+            this.vx = (Math.random() - 0.5) * 0.5;
+            this.vy = (Math.random() - 0.5) * 0.5;
+            this.radius = Math.random() * 2 + 1;
+        }
+        update() {
+            this.x += this.vx; this.y += this.vy;
+            if (this.x < 0 || this.x > neuralCanvas.width) this.vx *= -1;
+            if (this.y < 0 || this.y > neuralCanvas.height) this.vy *= -1;
+        }
+        draw() {
+            neuralCtx.beginPath();
+            neuralCtx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            neuralCtx.fillStyle = '#00f2fe';
+            neuralCtx.shadowBlur = 10; neuralCtx.shadowColor = '#00f2fe';
+            neuralCtx.fill(); neuralCtx.shadowBlur = 0;
+        }
+    }
+    for (let i = 0; i < 80; i++) particles.push(new Particle());
+    function animateNeuralNetwork() {
+        neuralCtx.clearRect(0, 0, neuralCanvas.width, neuralCanvas.height);
+        particles.forEach(p => { p.update(); p.draw(); });
+        // 连线逻辑
+        for (let i = 0; i < particles.length; i++) {
+            for (let j = i + 1; j < particles.length; j++) {
+                const dx = particles[i].x - particles[j].x;
+                const dy = particles[i].y - particles[j].y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < 150) {
+                    neuralCtx.strokeStyle = `rgba(0, 242, 254, ${(1 - dist/150) * 0.5})`;
+                    neuralCtx.lineWidth = 0.5;
+                    neuralCtx.beginPath(); neuralCtx.moveTo(particles[i].x, particles[i].y);
+                    neuralCtx.lineTo(particles[j].x, particles[j].y); neuralCtx.stroke();
+                }
+            }
+        }
+        requestAnimationFrame(animateNeuralNetwork);
+    }
+    animateNeuralNetwork();
+    window.addEventListener('resize', () => { neuralCanvas.width = window.innerWidth; neuralCanvas.height = window.innerHeight; });
+
+    // ==================== 文件处理逻辑 ====================
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileLabel = document.getElementById('fileLabel');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault(); dropZone.classList.remove('dragover');
+        fileInput.files = e.dataTransfer.files; updateFileName();
+    });
+    fileInput.addEventListener('change', updateFileName);
+
+    function updateFileName() {
+        if (fileInput.files.length > 0) {
+            fileLabel.textContent = "📄 " + fileInput.files[0].name;
+            fileLabel.style.color = "#00f2fe"; fileLabel.style.fontWeight = "bold";
+        }
+    }
+
+    // ==================== 滑块监听逻辑 ====================
+    const durInput = document.getElementById('durationInput');
+    const durVal = document.getElementById('durVal');
+    if(durInput) {
+        durInput.addEventListener('input', (e) => {
+            durVal.textContent = e.target.value;
+        });
+    }
+
+    async function processFile() {
+        if (fileInput.files.length === 0) { alert("Please select a file first!"); return; }
+        
+        const btn = document.getElementById('generateBtn');
+        const loader = document.getElementById('loadingBox');
+        const resultBox = document.getElementById('resultBox');
+        const statusText = document.getElementById('statusText');
+
+        btn.disabled = true; btn.style.opacity = "0.5";
+        resultBox.style.display = "none";
+        loader.style.display = "block";
+
+        const messages = ["正在读取 EEG 信号...", "应用巴特沃斯滤波器...", "计算 Alpha/Theta 功率比...", "MusicGen 正在作曲...", "正在渲染音频..."];
+        let msgIdx = 0;
+        const msgInterval = setInterval(() => { if (msgIdx < messages.length) statusText.textContent = messages[msgIdx++]; }, 3000);
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        // 获取并添加时长参数
+        const duration = document.getElementById('durationInput').value;
+        formData.append('duration', duration);
+
+        try {
+            const response = await fetch('/generate_from_eeg', { method: 'POST', body: formData });
+            clearInterval(msgInterval);
+
+            if (response.ok) {
+                // 处理文件名和 R 值
+                const disposition = response.headers.get('Content-Disposition');
+                let filename = "generated.wav";
+                if (disposition && disposition.includes('filename=')) {
+                    filename = disposition.split('filename=')[1].replace(/"/g, '');
+                }
+                const rValue = (filename.match(/R([\d\.]+)/) || [0,0])[1];
+                
+                // 更新 UI 数值
+                document.getElementById('rIndexVal').textContent = parseFloat(rValue).toFixed(3);
+                document.getElementById('gaugeFill').style.width = (parseFloat(rValue) * 100) + '%';
+                const stateEl = document.getElementById('stateVal');
+                const val = parseFloat(rValue);
+                if(val < 0.4) { stateEl.textContent = "High Focus / Stress"; stateEl.style.color = "#ff0080"; }
+                else if(val < 0.7) { stateEl.textContent = "Neutral / Balanced"; stateEl.style.color = "#00f2fe"; }
+                else { stateEl.textContent = "Deep Relaxation"; stateEl.style.color = "#00ff88"; }
+
+                // 界面切换：变宽，显示双面板
+                document.querySelector('.main-card').classList.add('expanded');
+                loader.style.display = "none";
+                resultBox.style.display = "block"; 
+
+                // 处理音频
+                const blob = await response.blob();
+                const audioUrl = URL.createObjectURL(blob);
+                const audioPlayer = document.getElementById('audioPlayer');
+                audioPlayer.src = audioUrl;
+                document.getElementById('downloadLink').href = audioUrl;
+                document.getElementById('downloadLink').download = filename;
+
+                setupVisualizer(audioPlayer);
+                audioPlayer.play();
+            } else {
+                alert("Error: " + await response.text());
+                loader.style.display = "none";
+            }
+        } catch (e) {
+            clearInterval(msgInterval); alert("Network Error: " + e); loader.style.display = "none";
+        } finally {
+            btn.disabled = false; btn.style.opacity = "1";
+        }
+    }
+
+    // ==================== 可视化逻辑 ====================
+    let audioContext, analyser, source, canvas, ctx;
+    let waveData = [];
+    const waveLength = 100;
+
+    function setupVisualizer(audioElement) {
+        if (!audioContext) {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioContext.createAnalyser();
+            source = audioContext.createMediaElementSource(audioElement);
+            source.connect(analyser);
+            analyser.connect(audioContext.destination);
+            analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.8;
+            
+            canvas = document.getElementById('visualizer');
+            ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            
+            for (let i = 0; i < waveLength; i++) waveData.push(0);
+            drawWave();
+        } else {
+            if (audioContext.state === 'suspended') audioContext.resume();
+        }
+    }
+
+    function drawWave() {
+        requestAnimationFrame(drawWave);
+        const bufferLength = analyser.frequencyBinCount;
+        const dataArray = new Uint8Array(bufferLength);
+        analyser.getByteFrequencyData(dataArray);
+        
+        let sum = 0;
+        for (let i = 0; i < bufferLength; i++) sum += dataArray[i];
+        waveData.shift(); waveData.push(sum / bufferLength);
+
+        const width = canvas.width / (window.devicePixelRatio || 1);
+        const height = canvas.height / (window.devicePixelRatio || 1);
+        ctx.clearRect(0, 0, width, height);
+
+        const channels = 3; 
+        const channelHeight = height / channels;
+        for (let ch = 0; ch < channels; ch++) {
+            ctx.beginPath();
+            ctx.strokeStyle = ch === 0 ? '#00f2fe' : ch === 1 ? '#4facfe' : '#7b2cbf';
+            ctx.lineWidth = 2; ctx.shadowBlur = 10; ctx.shadowColor = ctx.strokeStyle;
+            const yOffset = channelHeight * ch + channelHeight / 2;
+            for (let i = 0; i < waveLength; i++) {
+                const x = (i / waveLength) * width;
+                const idx = (i + ch * 20) % waveLength;
+                const amp = waveData[idx] / 255;
+                const y = yOffset + Math.sin(i * 0.1 + Date.now() * 0.001 * (ch+1)) * amp * (channelHeight * 0.3);
+                if (i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke(); ctx.shadowBlur = 0;
+        }
+    }
+
+    // ==================== 重置逻辑 ====================
+    function resetApp() {
+        const audioPlayer = document.getElementById('audioPlayer');
+        if(audioPlayer) { audioPlayer.pause(); audioPlayer.src = ""; }
+
+        // 1. 隐藏结果区域
+        document.getElementById('resultBox').style.display = "none";
+
+        // 2. 移除 expanded 类 -> CSS 会自动让 Upload Zone 和滑块重新显示
+        document.querySelector('.main-card').classList.remove('expanded');
+
+        // 3. 清空文件信息
+        const fileInput = document.getElementById('fileInput');
+        const fileLabel = document.getElementById('fileLabel');
+        fileInput.value = "";
+        fileLabel.textContent = "点击或拖拽 CSV 文件至此";
+        fileLabel.style.color = ""; fileLabel.style.fontWeight = "";
+    }
+</script>
+</body>
+</html>
